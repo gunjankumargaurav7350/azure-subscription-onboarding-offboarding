@@ -1,0 +1,36 @@
+name: Azure Subscription Onboarding & Offboarding
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      lifecycle_action:
+        description: 'Action'
+        required: true
+        default: 'validate'
+        type: choice
+        options: [validate, dry-run-onboard, dry-run-offboard]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.14.7'
+      - name: Validate Lifecycle Scripts & Terraform
+        shell: pwsh
+        run: |
+          bash -n scripts/onboarding-offboarding.sh
+          terraform -chdir=terraform/onboarding fmt -check
+          terraform -chdir=terraform/onboarding init -backend=false
+          terraform -chdir=terraform/onboarding validate
+          ./scripts/Onboard-AzureSubscription.ps1 -ConfigPath config/subscriptions.example.json -DryRun
+          ./scripts/Offboard-AzureSubscription.ps1 -SubscriptionId "00000000-0000-0000-0000-000000000000" -DryRun

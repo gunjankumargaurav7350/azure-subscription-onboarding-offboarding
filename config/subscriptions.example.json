@@ -1,0 +1,9 @@
+{
+  "subscriptionId": "00000000-0000-0000-0000-000000000000",
+  "subscriptionName": "sub-app-payments-prod",
+  "managementGroupId": "mg-landingzones-corp",
+  "ownerPrincipalId": "11111111-1111-1111-1111-111111111111",
+  "monthlyBudgetUsd": 1000,
+  "environment": "prod",
+  "costCenter": "CC-4001"
+}

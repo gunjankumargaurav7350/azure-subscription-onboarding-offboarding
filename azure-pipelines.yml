@@ -1,0 +1,18 @@
+trigger:
+  branches:
+    include: [main]
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+steps:
+  - pwsh: |
+      bash -n scripts/onboarding-offboarding.sh
+      ./scripts/Onboard-AzureSubscription.ps1 -ConfigPath config/subscriptions.example.json -DryRun
+      ./scripts/Offboard-AzureSubscription.ps1 -SubscriptionId "00000000-0000-0000-0000-000000000000" -DryRun
+    displayName: Dry-Run Lifecycle Orchestrators
+  - script: |
+      terraform -chdir=terraform/onboarding fmt -check
+      terraform -chdir=terraform/onboarding init -backend=false
+      terraform -chdir=terraform/onboarding validate
+    displayName: Validate Onboarding Terraform
