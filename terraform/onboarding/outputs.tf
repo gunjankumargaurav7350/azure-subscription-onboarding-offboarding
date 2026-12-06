@@ -1,9 +1,9 @@
-output "spoke_vnet_id" {
-  description = "Resource ID of the onboarded spoke VNet."
-  value       = azurerm_virtual_network.spoke.id
+output "spoke_vnet_ids" {
+  description = "Map of onboarded Spoke VNet IDs."
+  value       = { for k, m in module.spoke_networks : k => m.vnet_id }
 }
 
-output "budget_id" {
-  description = "Subscription monthly budget ID."
-  value       = azurerm_consumption_budget_subscription.monthly.id
+output "budget_ids" {
+  description = "Map of Consumption Budget IDs."
+  value       = { for k, m in module.budgets : k => m.id }
 }

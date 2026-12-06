@@ -19,6 +19,10 @@ End-to-end **Subscription Lifecycle Automation** for Azure Landing Zones — cov
 │   ├── Onboard-AzureSubscription.ps1
 │   └── onboarding-offboarding.sh
 └── terraform/onboarding/
+    ├── modules/              # Child modules (called via for_each + map)
+    │   ├── network/
+    │   ├── resource_group/
+    │   └── subscription_budget/
     ├── main.tf
     ├── outputs.tf
     ├── variables.tf
@@ -46,6 +50,10 @@ flowchart LR
 ```
 
 > **Safety Gate:** `Offboard-AzureSubscription.ps1` moves the subscription to `mg-decommissioned` and archives `az resource list` first. It will **not** cancel billing unless `-ConfirmDecommission` is explicitly passed and zero resource locks exist.
+
+### Module Layout
+
+`terraform/onboarding/` acts as the **Parent module**, wiring `map(object(...))` inputs via `for_each` to child modules under `terraform/onboarding/modules/` (`network`, `resource_group`, `subscription_budget`).
 
 ## Design Docs
 - [High-Level Design (HLD)](./docs/HLD.md)

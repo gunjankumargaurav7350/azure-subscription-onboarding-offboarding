@@ -1,13 +1,18 @@
 # High-Level Design — Azure Subscription Onboarding & Offboarding
 
-## Lifecycle Goals
-1. **Consistent Vending (Day 0):** Every new workload subscription starts inside the right Management Group (inheriting Azure Policies), with least-privilege owner RBAC, an IPAM-allocated spoke VNet, and consumption budget alerts at 80% and 100%.
-2. **Reversible Decommissioning (End of Life):** Cancelling an Azure subscription prematurely can destroy audit evidence or break shared dependencies. Offboarding separates **quarantine + archival** from **irreversible billing cancellation**.
+## Overview
+Subscription vending using Parent-Child Terraform modules (`for_each = var.subscriptions`) paired with lock-checked offboarding PowerShell automation.
 
-## Architecture Diagram
-![Architecture & Pipeline Flow](./architecture-pipeline-flow.svg)
+## Parent & Child Module Architecture
+The `terraform/onboarding/` root directory acts strictly as the **Parent (Composition) Layer**, iterating over typed `map(object(...))` input variables using `for_each` to invoke focused **Child Modules** under `terraform/onboarding/modules/`.
 
-## Safety & Governance Controls
-- **Pre-Offboard Lock Gate:** `az lock list` halts offboarding immediately if any `CanNotDelete` or `ReadOnly` lock remains on the subscription.
-- **Inventory Snapshot:** Full `az resource list` JSON is written to `offboard-archives/<subId>-inventory.json` prior to Management Group move.
-- **Explicit Cancellation Flag:** `az account subscription cancel` is unreachable unless `-ConfirmDecommission` is explicitly supplied.
+```mermaid
+flowchart LR
+    P["Parent (terraform/onboarding/)"] -->|"for_each = var.subscriptions"| RG["modules/resource_group"]
+    P -->|"for_each = var.subscriptions"| VNET["modules/network"]
+    P -->|"for_each = var.subscriptions"| BDG["modules/subscription_budget"]
+```
+
+## Why Parent/Child Modules with `for_each` + `map`?
+1. **No Index-Shift Destruction:** Unlike `count`, removing a middle key from a `map(object(...))` only destroys that specific resource key without cascading replacements across sibling resources.
+2. **Clear Ownership Boundaries:** Child modules own single-domain Azure resources and validation constraints, while the Parent layer wires cross-module dependencies (e.g., passing `module.resource_groups[each.value.rg_key].name` or `module.networks[each.value.vnet_key].subnet_ids`).

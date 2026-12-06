@@ -12,7 +12,7 @@ steps:
       ./scripts/Offboard-AzureSubscription.ps1 -SubscriptionId "00000000-0000-0000-0000-000000000000" -DryRun
     displayName: Dry-Run Lifecycle Orchestrators
   - script: |
-      terraform -chdir=terraform/onboarding fmt -check
+      terraform -chdir=terraform/onboarding fmt -check -recursive
       terraform -chdir=terraform/onboarding init -backend=false
       terraform -chdir=terraform/onboarding validate
     displayName: Validate Onboarding Terraform

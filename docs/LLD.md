@@ -1,28 +1,22 @@
 # Low-Level Design — Azure Subscription Onboarding & Offboarding
 
-## Config & Terraform Baseline
-- **`config/subscriptions.example.json`**: Defines `subscriptionId`, `subscriptionName`, `managementGroupId`, `ownerPrincipalId`, `monthlyBudgetUsd`, `environment`, and `costCenter`.
-- **`terraform/onboarding/main.tf`**: Deploys `azurerm_resource_group.network`, `azurerm_virtual_network.spoke`, and `azurerm_consumption_budget_subscription.monthly` (80% & 100% email thresholds).
+## Parent Input Maps (`terraform/onboarding/variables.tf`)
+- `var.subscriptions`: `map(object({ spoke_address_space, subnet_prefixes, alert_emails }))`
 
-## Script Parameters
-| Script | Key Parameters | Behavior |
+## Child Module Inventory (`terraform/onboarding/modules/`)
+| Child Module | Resources Provisioned | Key Outputs |
 | :--- | :--- | :--- |
-| `Onboard-AzureSubscription.ps1` | `-ConfigPath`, `-DryRun` | Assigns MG, creates `Contributor` RBAC, runs Terraform onboarding stack |
-| `Offboard-AzureSubscription.ps1` | `-SubscriptionId`, `-DecommissionedMgId`, `-ExportDir`, `-ConfirmDecommission`, `-DryRun` | Checks locks, exports resource JSON, moves to `mg-decommissioned`, optionally cancels |
+| `modules/resource_group` | `azurerm_resource_group` | `id`, `name`, `location` |
+| `modules/network` | `azurerm_virtual_network`, `azurerm_subnet` | `vnet_id`, `subnet_ids` |
+| `modules/subscription_budget` | `azurerm_consumption_budget_subscription` (80% & 100%) | `id` |
 
+## Execution & Provisioning Sequence
 ```mermaid
 sequenceDiagram
     autonumber
-    participant OP as Platform Admin
     participant ON as Onboard-AzureSubscription.ps1
+    participant P as Parent (terraform/onboarding/)
     participant OFF as Offboard-AzureSubscription.ps1
-    participant AZ as Azure ARM / MG
-    OP->>ON: -ConfigPath subscriptions.example.json
-    ON->>AZ: az account management-group subscription add + role assignment
-    ON->>AZ: terraform apply (Spoke VNet + Budget)
-    Note over OP,AZ: Subscription Offboarding
-    OP->>OFF: -SubscriptionId <GUID>
-    OFF->>AZ: az lock list (must be empty)
-    OFF->>AZ: az resource list > inventory.json
-    OFF->>AZ: Move to mg-decommissioned
+    ON->>P: terraform apply via for_each var.subscriptions
+    OFF->>OFF: Check locks -> Export inventory -> Move to mg-decommissioned
 ```

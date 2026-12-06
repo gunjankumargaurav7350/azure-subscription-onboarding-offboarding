@@ -1,15 +1,3 @@
-variable "subscription_id" {
-  type        = string
-  description = "Azure Subscription GUID being onboarded."
-  default     = "00000000-0000-0000-0000-000000000000"
-}
-
-variable "management_group_name" {
-  type        = string
-  description = "Target Management Group name (e.g. LandingZones-Corp)."
-  default     = "LandingZones-Corp"
-}
-
 variable "location" {
   type        = string
   description = "Primary Azure region."
@@ -22,20 +10,30 @@ variable "environment" {
   default     = "prod"
 }
 
-variable "spoke_address_space" {
-  type        = list(string)
-  description = "Non-overlapping CIDR block assigned by IPAM."
-  default     = ["10.50.0.0/16"]
+variable "subscription_id" {
+  type        = string
+  description = "Azure Subscription GUID being onboarded."
+  default     = "00000000-0000-0000-0000-000000000000"
 }
 
 variable "monthly_budget_amount" {
   type        = number
-  description = "Monthly Azure consumption budget threshold in USD."
+  description = "Default monthly budget cap in USD."
   default     = 1000
 }
 
-variable "alert_emails" {
-  type        = list(string)
-  description = "FinOps and owner email addresses for budget alerts."
-  default     = ["cloud-ops@example.com"]
+variable "subscriptions" {
+  type = map(object({
+    spoke_address_space = list(string)
+    subnet_prefixes     = list(string)
+    alert_emails        = list(string)
+  }))
+  description = "Map of subscription onboarding baselines keyed by workload key."
+  default = {
+    "core" = {
+      spoke_address_space = ["10.50.0.0/16"]
+      subnet_prefixes     = ["10.50.1.0/24"]
+      alert_emails        = ["cloud-ops@example.com"]
+    }
+  }
 }

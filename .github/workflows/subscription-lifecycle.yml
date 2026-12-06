@@ -29,7 +29,7 @@ jobs:
         shell: pwsh
         run: |
           bash -n scripts/onboarding-offboarding.sh
-          terraform -chdir=terraform/onboarding fmt -check
+          terraform -chdir=terraform/onboarding fmt -check -recursive
           terraform -chdir=terraform/onboarding init -backend=false
           terraform -chdir=terraform/onboarding validate
           ./scripts/Onboard-AzureSubscription.ps1 -ConfigPath config/subscriptions.example.json -DryRun

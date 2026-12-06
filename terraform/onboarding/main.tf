@@ -6,42 +6,35 @@ locals {
   }
 }
 
-resource "azurerm_resource_group" "network" {
-  name     = "rg-network-spoke-${var.environment}"
+module "resource_groups" {
+  source   = "./modules/resource_group"
+  for_each = var.subscriptions
+
+  name     = "rg-network-spoke-${each.key}-${var.environment}"
   location = var.location
   tags     = local.tags
 }
 
-resource "azurerm_virtual_network" "spoke" {
-  name                = "vnet-spoke-${var.environment}"
-  location            = azurerm_resource_group.network.location
-  resource_group_name = azurerm_resource_group.network.name
-  address_space       = var.spoke_address_space
-  tags                = local.tags
+module "spoke_networks" {
+  source   = "./modules/network"
+  for_each = var.subscriptions
+
+  vnet_name           = "vnet-spoke-${each.key}-${var.environment}"
+  location            = module.resource_groups[each.key].location
+  resource_group_name = module.resource_groups[each.key].name
+  address_space       = each.value.spoke_address_space
+  subnets = {
+    "snet-workload" = { address_prefixes = each.value.subnet_prefixes }
+  }
+  tags = local.tags
 }
 
-resource "azurerm_consumption_budget_subscription" "monthly" {
-  name            = "budget-sub-${var.environment}"
-  subscription_id = "/subscriptions/${var.subscription_id}"
+module "budgets" {
+  source   = "./modules/subscription_budget"
+  for_each = var.subscriptions
 
-  amount     = var.monthly_budget_amount
-  time_grain = "Monthly"
-
-  time_period {
-    start_date = "2026-01-01T00:00:00Z"
-  }
-
-  notification {
-    enabled        = true
-    threshold      = 80.0
-    operator       = "GreaterThan"
-    contact_emails = var.alert_emails
-  }
-
-  notification {
-    enabled        = true
-    threshold      = 100.0
-    operator       = "GreaterThan"
-    contact_emails = var.alert_emails
-  }
+  budget_name     = "budget-sub-${each.key}-${var.environment}"
+  subscription_id = var.subscription_id
+  amount          = var.monthly_budget_amount
+  alert_emails    = each.value.alert_emails
 }
