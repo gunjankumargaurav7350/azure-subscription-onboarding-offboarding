@@ -42,14 +42,58 @@ flowchart LR
     LCK -- "No" --> INV["Export Inventory JSON -> Move to mg-decommissioned"]
 ```
 
-## Running Locally (Dry-Run)
+## Step-by-Step Execution Guide
 
-```powershell
-./scripts/Onboard-AzureSubscription.ps1 -ConfigPath config/subscriptions.example.json -DryRun
-./scripts/Offboard-AzureSubscription.ps1 -SubscriptionId "00000000-0000-0000-0000-000000000000" -DryRun
-```
+### Prerequisites
+- **Terraform** `>= 1.6.0`
+- **Azure CLI** (`az`) with Management Group & Subscription Owner permissions
+- **PowerShell** `7+` / `5.1` (or **Bash** `4+`)
 
-> **Safety Gate:** `Offboard-AzureSubscription.ps1` moves the subscription to `mg-decommissioned` and archives `az resource list` first. It will **not** cancel billing unless `-ConfirmDecommission` is explicitly passed and zero resource locks exist.
+### Execution Steps
+
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/gunjankumargaurav7350/azure-subscription-onboarding-offboarding.git
+   cd azure-subscription-onboarding-offboarding
+   ```
+
+2. **Validate the subscription vending JSON config**
+   Review [config/subscriptions.example.json](./config/subscriptions.example.json), then parse-check it:
+   ```powershell
+   Get-Content ./config/subscriptions.example.json -Raw | ConvertFrom-Json | Out-Null
+   ```
+
+3. **Format, initialize, and validate Parent + Child modules under `terraform/onboarding/`**
+   ```bash
+   terraform -chdir=terraform/onboarding fmt -check -recursive
+   terraform -chdir=terraform/onboarding init -backend=false
+   terraform -chdir=terraform/onboarding validate
+   ```
+
+4. **Test Onboarding and Offboarding scripts in Dry-Run mode**
+   ```powershell
+   ./scripts/Onboard-AzureSubscription.ps1 -ConfigPath "./config/subscriptions.example.json" -DryRun
+   ./scripts/Offboard-AzureSubscription.ps1 -SubscriptionId "00000000-0000-0000-0000-000000000000" -DryRun
+   ```
+   *(Bash validation: `bash -n scripts/onboarding-offboarding.sh`)*
+
+5. **Onboard a Live Azure Subscription**
+   ```powershell
+   az login
+   ./scripts/Onboard-AzureSubscription.ps1 -ConfigPath "./config/subscriptions.example.json"
+   terraform -chdir=terraform/onboarding plan -out=onboard.tfplan
+   terraform -chdir=terraform/onboarding apply onboard.tfplan
+   ```
+
+6. **Safely Offboard a Decommissioned Subscription**
+   Verifies zero `CanNotDelete`/`ReadOnly` locks, exports `az resource list` into `./offboard-archives`, and moves the subscription to `mg-decommissioned`:
+   ```powershell
+   ./scripts/Offboard-AzureSubscription.ps1 -SubscriptionId "<SUBSCRIPTION_ID>" -ConfirmDecommission
+   ```
+
+7. **CI/CD & Teardown**
+   - Workflows: [.github/workflows/subscription-lifecycle.yml](./.github/workflows/subscription-lifecycle.yml) and [azure-pipelines.yml](./azure-pipelines.yml).
+   - Destroy landing-zone spoke resources if needed: `terraform -chdir=terraform/onboarding destroy`.
 
 ### Module Layout
 
